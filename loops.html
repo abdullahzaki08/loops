@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOOPS - Prank Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* MENU PAGE STYLES */
+        #menuPage {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(45deg, #000, #1a1a1a);
+            text-align: center;
+        }
+
+        #menuPage.hidden {
+            display: none;
+        }
+
+        .menu-container {
+            animation: fadeIn 0.8s ease-in;
+        }
+
+        .title {
+            font-size: 80px;
+            color: #fff;
+            margin-bottom: 50px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            letter-spacing: 5px;
+            animation: pulse 2s infinite;
+        }
+
+        .play-btn {
+            font-size: 24px;
+            padding: 15px 50px;
+            background: #fff;
+            color: #000;
+            border: 3px solid #fff;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .play-btn:hover {
+            background: #000;
+            color: #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            transform: scale(1.05);
+        }
+
+        .play-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* GAME PAGE STYLES */
+        #gamePage {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: #000;
+        }
+
+        #gamePage.hidden {
+            display: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            border: 2px solid #fff;
+            background: #fff;
+        }
+
+        /* PRANK PAGE STYLES */
+        #prankPage {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: #000;
+        }
+
+        #prankPage.hidden {
+            display: none;
+        }
+
+        .prank-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .prank-text {
+            font-size: 60px;
+            color: #fff;
+            font-weight: bold;
+            text-align: center;
+            letter-spacing: 3px;
+            opacity: 0;
+            animation: fadeInText 1s ease-in-out 1s forwards;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .prank-text:hover {
+            transform: scale(1.1);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        @keyframes fadeInText {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- MENU PAGE -->
+    <div id="menuPage">
+        <div class="menu-container">
+            <h1 class="title">LOOPS</h1>
+            <button class="play-btn" onclick="startGame()">PLAY</button>
+        </div>
+    </div>
+
+    <!-- GAME PAGE -->
+    <div id="gamePage" class="hidden">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- PRANK PAGE -->
+    <div id="prankPage" class="hidden">
+        <div class="prank-container">
+            <div class="prank-text" onclick="goToMenu()">mussar hijda</div>
+        </div>
+    </div>
+
+    <script>
+        // ===== PAGE MANAGEMENT =====
+        function showPage(pageName) {
+            document.getElementById('menuPage').classList.add('hidden');
+            document.getElementById('gamePage').classList.add('hidden');
+            document.getElementById('prankPage').classList.add('hidden');
+            document.getElementById(pageName).classList.remove('hidden');
+        }
+
+        function startGame() {
+            showPage('gamePage');
+            initGame();
+        }
+
+        function goToMenu() {
+            stopGame();
+            showPage('menuPage');
+        }
+
+        function showPrank() {
+            showPage('prankPage');
+        }
+
+        // ===== GAME LOGIC =====
+        let canvas, ctx;
+        let gameRunning = true;
+        let animationId = null;
+
+        const groundY = window.innerHeight - 100;
+        let stickmanX = 100;
+        let stickmanY = groundY;
+        let velocityY = 0;
+        const gravity = 0.8;
+        const jumpStrength = 15;
+        const moveSpeed = 4;
+        let isJumping = false;
+        let isBending = false;
+        let isMoving = false;
+        let runningAnimationFrame = 0;
+        
+        // Score/Stats
+        let timesLost = 0;
+        let currentSurvivalTime = 0;
+        let highestSurvivalTime = localStorage.getItem('highestLoopsTime') ? parseInt(localStorage.getItem('highestLoopsTime')) : 0;
+        let gameStartTime = 0;
+
+        const keys = {};
+        
+        window.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+
+
+        let voidCircles = [];
+        const voidCircleRadius = 20;
+        let circleSpawnTimer = 0;
+        const circleSpawnInterval = 3000;
+
+        function drawGround() {
+            // Draw black road
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, groundY + 50, canvas.width, 50);
+            
+            // Add white road markings
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([30, 20]);
+            ctx.beginPath();
+            ctx.moveTo(0, groundY + 75);
+            ctx.lineTo(canvas.width, groundY + 75);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawStickman(x, y, bending = false, running = false) {
+            ctx.strokeStyle = '#000';
+            ctx.fillStyle = '#fff';
+            ctx.lineWidth = 3;
+            
+            // Head
+            ctx.beginPath();
+            ctx.arc(x, y - 40, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Body
+            if (bending) {
+                ctx.beginPath();
+                ctx.moveTo(x, y - 32);
+                ctx.lineTo(x, y - 15);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(x, y - 32);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            }
+            
+            // Arms
+            if (!bending) {
+                // Animated arms while running
+                let armOffset = 0;
+                if (running) {
+                    armOffset = Math.sin(runningAnimationFrame * 0.15) * 8;
+                }
+                
+                ctx.beginPath();
+                ctx.moveTo(x - 5, y - 20);
+                ctx.lineTo(x - 20, y - 15 + armOffset);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(x + 5, y - 20);
+                ctx.lineTo(x + 20, y - 15 - armOffset);
+                ctx.stroke();
+            }
+            
+            // Legs
+            if (!bending) {
+                // Animated legs while running
+                if (running) {
+                    let legAngle = Math.sin(runningAnimationFrame * 0.15);
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 10 + legAngle * 5, y + 15);
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + 10 - legAngle * 5, y + 15);
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 10, y + 15);
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + 10, y + 15);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function drawVoidCircles() {
+            voidCircles.forEach(circle => {
+                // Outer glow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.arc(circle.x, circle.y, circle.radius + 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Main void circle
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Border glow
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+        }
+
+        function spawnVoidCircle() {
+            const randomX = Math.random() * (canvas.width - 200) + 150;
+            const randomY = groundY - voidCircleRadius - Math.random() * 100;
+            
+            voidCircles.push({
+                x: randomX,
+                y: randomY,
+                radius: voidCircleRadius,
+                velocityX: -2,
+            });
+        }
+
+        function updateVoidCircles() {
+            voidCircles.forEach((circle, index) => {
+                circle.x += circle.velocityX;
+                
+                if (circle.x + circle.radius < 0) {
+                    voidCircles.splice(index, 1);
+                }
+            });
+        }
+
+        function checkCollision() {
+            // Define stickman body parts for accurate collision
+            let bodyParts = [
+                { x: stickmanX, y: stickmanY - 40, radius: 8 },     // Head
+                { x: stickmanX, y: stickmanY - 20, radius: 6 },     // Upper body
+                { x: stickmanX, y: stickmanY - 5, radius: 6 },      // Lower body
+                { x: stickmanX - 8, y: stickmanY + 5, radius: 5 },  // Left leg
+                { x: stickmanX + 8, y: stickmanY + 5, radius: 5 }   // Right leg
+            ];
+            
+            voidCircles.forEach(circle => {
+                // Check collision with each body part
+                bodyParts.forEach(part => {
+                    const distance = Math.hypot(
+                        part.x - circle.x,
+                        part.y - circle.y
+                    );
+                    
+                    if (distance < circle.radius + part.radius) {
+                        endGame();
+                    }
+                });
+            });
+        }
+
+        function endGame() {
+            gameRunning = false;
+            stopGame();
+            
+            // Update stats
+            timesLost++;
+            if (currentSurvivalTime > highestSurvivalTime) {
+                highestSurvivalTime = currentSurvivalTime;
+                localStorage.setItem('highestLoopsTime', highestSurvivalTime);
+            }
+            
+            showPrank();
+        }
+
+        function update() {
+            if (!gameRunning) return;
+            
+            // Handle movement
+            isMoving = false;
+            if (keys['arrowright']) {
+                stickmanX += moveSpeed;
+                isMoving = true;
+            }
+            if (keys['arrowleft']) {
+                stickmanX -= moveSpeed;
+                if (stickmanX < 0) stickmanX = 0;
+                isMoving = true;
+            }
+            
+            // Handle jump with W key
+            if (keys['w'] && !isJumping && !isBending) {
+                velocityY = -jumpStrength;
+                isJumping = true;
+            }
+            
+            // Handle bending
+            if (keys['arrowdown']) {
+                isBending = true;
+            } else {
+                isBending = false;
+            }
+            
+            // Apply gravity - more realistic
+            if (stickmanY < groundY) {
+                velocityY += gravity;
+            } else {
+                stickmanY = groundY;
+                velocityY = 0;
+                isJumping = false;
+            }
+            
+            stickmanY += velocityY;
+            
+            // Spawn circles only when moving
+            if (isMoving) {
+                circleSpawnTimer += 1000 / 60;
+                if (circleSpawnTimer >= circleSpawnInterval) {
+                    spawnVoidCircle();
+                    circleSpawnTimer = 0;
+                }
+            }
+            
+            updateVoidCircles();
+            checkCollision();
+            
+            // Update survival time and animation
+            if (isMoving) {
+                currentSurvivalTime = (Date.now() - gameStartTime) / 1000;
+                runningAnimationFrame++;
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#e0e0e0';
+            ctx.fillRect(0, 0, canvas.width, groundY);
+            
+            drawGround();
+            drawVoidCircles();
+            drawStickman(stickmanX, stickmanY, isBending, isMoving);
+            
+            // Draw HUD
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 24px Arial';
+            ctx.fillText('LOOPS', 20, 40);
+            ctx.font = '16px Arial';
+            ctx.fillText('Press W to Jump | Arrow Keys to Move', 20, 70);
+            
+            // Draw Stats
+            let stats = `Times Lost: ${timesLost}`;
+            let survivalTime = `Survival Time: ${currentSurvivalTime.toFixed(1)}s`;
+            let bestTime = `Best Time: ${highestSurvivalTime.toFixed(1)}s`;
+            
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 18px Arial';
+            ctx.fillText(stats, canvas.width - 220, 40);
+            ctx.fillText(survivalTime, canvas.width - 220, 65);
+            ctx.fillText(bestTime, canvas.width - 220, 90);
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            update();
+            draw();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function initGame() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            gameRunning = true;
+            stickmanX = 100;
+            stickmanY = groundY;
+            velocityY = 0;
+            isJumping = false;
+            isBending = false;
+            isMoving = false;
+            runningAnimationFrame = 0;
+            currentSurvivalTime = 0;
+            gameStartTime = Date.now();
+            voidCircles = [];
+            circleSpawnTimer = 0;
+            
+            gameLoop();
+        }
+
+        function stopGame() {
+            gameRunning = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            if (gameRunning && canvas) {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+        });
+    </script>
+</body>
+</html>
